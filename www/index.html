@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Multi QR Code Generator</title>
+  <style>
+    body { font-family: sans-serif; max-width: 480px; margin: 30px auto; padding: 16px; background: #f3f4f6; }
+    .card { position: relative; background: #fff; padding: 22px; padding-top: 46px; border-radius: 14px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+    .corner-brand {
+      position: absolute;
+      top: 14px;
+      right: 16px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      color: #4b5563;
+      font-weight: 600;
+    }
+    .logo-badge {
+      background: #111827;
+      color: #ffffff;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+    }
+    h2 { text-align: center; margin-top: 0; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 16px; }
+    .tab { flex: 1; padding: 10px 6px; border: 1px solid #d1d5db; background: #f9fafb; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 13px; }
+    .tab.active { background: #111827; color: #fff; border-color: #111827; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    input, select { width: 100%; padding: 11px; margin-bottom: 10px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 8px; font-size: 15px; }
+    .btn { width: 100%; padding: 12px; background: #111827; color: #fff; border: none; border-radius: 8px; font-size: 16px; cursor: pointer; }
+    .btn-download { margin-top: 12px; background: #059669; display: none; }
+    #qr-result { margin-top: 20px; display: flex; justify-content: center; }
+    .hint { font-size: 12px; color: #555; margin-bottom: 10px; line-height: 1.4; }
+    #preview-box { margin-bottom: 10px; text-align: center; }
+    #preview-img { max-width: 100%; max-height: 160px; border-radius: 8px; display: none; margin: 0 auto; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="corner-brand">
+      
+      <span>fihacloset</span>
+    </div>
+
+    <h2>QR Code Generator</h2>
+
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('text', this)">নাম / টেক্সট</button>
+      <button class="tab" onclick="switchTab('wifi', this)">Wi-Fi</button>
+      <button class="tab" onclick="switchTab('file', this)">ফটো / ফাইল</button>
+    </div>
+
+    <div id="panel-text" class="panel active">
+      <input id="text-input" type="text" placeholder="নাম, টেক্সট বা ওয়েবসাইট লিঙ্ক লিখুন..." />
+      <button class="btn" onclick="generateTextQR()">QR তৈরি করুন</button>
+    </div>
+
+    <div id="panel-wifi" class="panel">
+      <input id="wifi-ssid" type="text" placeholder="Wi-Fi এর নাম (SSID)" />
+      <input id="wifi-pass" type="text" placeholder="Wi-Fi পাসওয়ার্ড" />
+      <select id="wifi-type">
+        <option value="WPA">WPA/WPA2 (সাধারণ)</option>
+        <option value="WEP">WEP</option>
+        <option value="nopass">পাসওয়ার্ড ছাড়া</option>
+      </select>
+      <button class="btn" onclick="generateWifiQR()">Wi-Fi QR তৈরি করুন</button>
+    </div>
+
+    <div id="panel-file" class="panel">
+      <div class="hint">ফটো বা ফাইল সিলেক্ট করে প্রিভিউ দেখুন। QR কোড স্ক্যান করলে যেন ছবি/ফাইল খোলে, সেজন্য ফাইলটি অনলাইনে আপলোড করে নিচে লিঙ্ক দিন:</div>
+      <input id="file-picker" type="file" accept="image/*,.pdf,.doc,.docx,.zip" onchange="handleFileSelect(event)" />
+      <div id="preview-box">
+        <img id="preview-img" alt="Preview" />
+        <div id="file-name" class="hint"></div>
+      </div>
+      <input id="file-url" type="url" placeholder="ফাইলের পাবলিক লিঙ্ক (https://...)" />
+      <button class="btn" onclick="generateFileQR()">ফাইল QR তৈরি করুন</button>
+    </div>
+
+    <div id="qr-result"></div>
+    <button id="download-btn" class="btn btn-download" onclick="downloadQR()">QR ডাউনলোড করুন (PNG)</button>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script>
+    function switchTab(name, el) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      el.classList.add('active');
+      document.getElementById('panel-' + name).classList.add('active');
+      document.getElementById('qr-result').innerHTML = '';
+      document.getElementById('download-btn').style.display = 'none';
+    }
+
+    function handleFileSelect(event) {
+      const file = event.target.files[0];
+      const img = document.getElementById('preview-img');
+      const nameBox = document.getElementById('file-name');
+      if (!file) {
+        img.style.display = 'none';
+        nameBox.textContent = '';
+        return;
+      }
+      nameBox.textContent = 'সিলেক্টেড ফাইল: ' + file.name;
+      if (file.type.startsWith('image/')) {
+        img.src = URL.createObjectURL(file);
+        img.style.display = 'block';
+      } else {
+        img.style.display = 'none';
+      }
+    }
+
+    function renderQR(data) {
+      const box = document.getElementById('qr-result');
+      box.innerHTML = '';
+      new QRCode(box, { text: data, width: 220, height: 220 });
+      document.getElementById('download-btn').style.display = 'block';
+    }
+
+    function generateTextQR() {
+      const val = document.getElementById('text-input').value.trim();
+      if (!val) return alert('আগে কিছু লিখুন!');
+      renderQR(val);
+    }
+
+    function generateWifiQR() {
+      const ssid = document.getElementById('wifi-ssid').value.trim();
+      const pass = document.getElementById('wifi-pass').value.trim();
+      const type = document.getElementById('wifi-type').value;
+      if (!ssid) return alert('Wi-Fi এর নাম লিখুন!');
+      const wifiString = `WIFI:T:${type};S:${ssid};P:${pass};;`;
+      renderQR(wifiString);
+    }
+
+    function generateFileQR() {
+      const url = document.getElementById('file-url').value.trim();
+      if (!url) return alert('আগে ফাইলের লিঙ্ক দিন!');
+      renderQR(url);
+    }
+
+    function downloadQR() {
+      const img = document.querySelector('#qr-result img');
+      const canvas = document.querySelector('#qr-result canvas');
+      const dataUrl = img ? img.src : (canvas ? canvas.toDataURL('image/png') : null);
+      if (!dataUrl) return;
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = 'qr-code.png';
+      a.click();
+    }
+  </script>
+</body>
+</html>
