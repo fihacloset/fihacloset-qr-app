@@ -153,7 +153,7 @@
       const a = document.createElement('a');
       a.href = dataUrl;
       a.download = 'qr-code.png';
-      a.click();
+       handleQrDownload(a.href);
     }
   </script>
 </body>
